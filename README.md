@@ -46,8 +46,10 @@ Both passwords are constants in `src/lib/password.ts` (`DEFAULT_PASSWORD` for pa
    ever sees their own partner.
 5. Adding or removing people is blocked once someone has drawn. Use **Reset the draw** in the
    organiser console to clear every assignment and start again.
-6. From `/exchange` a participant can write a wish list — up to 10 gifts, one per line. Every list
-   is public at `/wishes`, so people can see what others are hoping for; the draw stays private.
+6. From `/exchange` a participant can write a wish list — up to 10 gifts, one per line — and add a
+   photo of it (JPEG, PNG, WebP, GIF or AVIF, up to 2 MB). Every list is public at `/wishes`, so
+   people can see what others are hoping for; the draw stays private. Once someone has drawn, their
+   gift partner's list is highlighted for them on both pages.
 
 ## Data
 
@@ -58,6 +60,10 @@ The whole store is one JSON document, kept in one of two places:
   at the same time cannot overwrite each other.
 - **`data/store.json`** (plus `data/.session-secret`) on local or plain Node hosting. It is
   gitignored, so back that folder up if the draw matters.
+
+Wish list photos are kept out of that document: they live in the `ruffle_wish_images` table
+(or `data/wish-images/` with the file store) and are served from `/api/wish-image/<id>`. Both
+tables are created automatically on first use.
 
 ## Deploy to Vercel
 

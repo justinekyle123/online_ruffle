@@ -17,6 +17,7 @@ import type { DrawResult, FormState } from "@/lib/forms";
 import { hashPassword, passwordProblem, verifyPassword } from "@/lib/password";
 import { createSession, destroySession, getSession } from "@/lib/session";
 import { readStore, updateStore, UserError } from "@/lib/store";
+import { deleteWishImage, saveWishImage } from "@/lib/wish-image";
 
 function describeError(error: unknown): string {
   if (error instanceof UserError) return error.message;
@@ -108,6 +109,38 @@ export async function saveWishes(
   revalidatePath("/exchange");
   revalidatePath("/wishes");
   return { okCount: previous.okCount + 1 };
+}
+
+export async function uploadWishImage(
+  previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const session = await getSession();
+  if (!session || session.role !== "participant") redirect("/");
+
+  const file = formData.get("image");
+  if (!(file instanceof File) || file.size === 0) {
+    return { okCount: previous.okCount, error: "Choose an image to upload." };
+  }
+
+  try {
+    await saveWishImage(session.sub, file);
+  } catch (error) {
+    return { okCount: previous.okCount, error: describeError(error) };
+  }
+
+  revalidatePath("/exchange");
+  revalidatePath("/wishes");
+  return { okCount: previous.okCount + 1 };
+}
+
+export async function removeWishImage(): Promise<void> {
+  const session = await getSession();
+  if (!session || session.role !== "participant") redirect("/");
+
+  await deleteWishImage(session.sub);
+  revalidatePath("/exchange");
+  revalidatePath("/wishes");
 }
 
 export async function adminLogin(
