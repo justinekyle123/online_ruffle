@@ -17,7 +17,7 @@ export default async function HomePage() {
   const count = store.participants.length;
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center px-5 py-12">
+    <main className="flex min-h-dvh flex-col items-center justify-center px-4 py-10 sm:px-5 sm:py-12">
       <div className="w-full max-w-md">
         <div className="text-center">
           <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] uppercase tracking-[0.28em] text-amber-200/80">

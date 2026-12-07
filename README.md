@@ -47,9 +47,8 @@ Both passwords are constants in `src/lib/password.ts` (`DEFAULT_PASSWORD` for pa
 5. Adding or removing people is blocked once someone has drawn. Use **Reset the draw** in the
    organiser console to clear every assignment and start again.
 6. From `/exchange` a participant can write a wish list — up to 10 gifts, one per line — and add a
-   photo of it (JPEG, PNG, WebP, GIF or AVIF, up to 2 MB). Every list is public at `/wishes`, so
-   people can see what others are hoping for; the draw stays private. Once someone has drawn, their
-   gift partner's list is highlighted for them on both pages.
+   photo of it (JPEG, PNG, WebP, GIF or AVIF, up to 2 MB). Every list is public at `/wishes`,
+   where a search box filters by name; the draw stays private.
 
 ## Data
 

@@ -12,7 +12,7 @@ export function RevealCard({
 }) {
   return (
     <div
-      className={`${cardClass} relative overflow-hidden border-amber-200/25 bg-linear-to-b from-amber-200/[0.12] via-white/[0.04] to-white/[0.02] p-8 text-center ${
+      className={`${cardClass} relative overflow-hidden border-amber-200/25 bg-linear-to-b from-amber-200/[0.12] via-white/[0.04] to-white/[0.02] p-8 text-center max-sm:bg-none ${
         animate ? "reveal-pop" : ""
       }`}
     >

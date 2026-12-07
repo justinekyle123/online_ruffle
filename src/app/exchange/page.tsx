@@ -47,7 +47,7 @@ export default async function ExchangePage() {
   const imageIds = await listWishImageIds();
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-5 py-8 sm:py-12">
+    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-4 py-6 sm:px-5 sm:py-12">
       <header className="flex items-center justify-between gap-4">
         <p className="text-[11px] uppercase tracking-[0.3em] text-amber-200/70">Year-end party</p>
         <form action={signOut}>
@@ -76,43 +76,7 @@ export default async function ExchangePage() {
             <SetPasswordForm />
           </div>
         ) : revealed && giftee ? (
-          <div className="space-y-4">
-            <RevealCard username={giftee.username} />
-
-            <section
-              className={`${cardClass} border-amber-200/40 p-6 ring-1 ring-amber-200/30`}
-            >
-              <p className="text-[11px] uppercase tracking-[0.28em] text-amber-200/70">
-                Your gift partner&apos;s wish list
-              </p>
-              <h2 className="mt-1 font-serif text-2xl break-words text-white">
-                {giftee.username}
-              </h2>
-
-              {giftee.wishes.length === 0 ? (
-                <p className="mt-3 text-sm text-white/50">
-                  {giftee.username} hasn&apos;t written a wish list yet.
-                </p>
-              ) : (
-                <ol className="mt-3 space-y-1.5">
-                  {giftee.wishes.map((wish, index) => (
-                    <li key={index} className="flex gap-3 text-sm leading-relaxed text-white/75">
-                      <span className="text-amber-200/60">{index + 1}.</span>
-                      <span className="break-words">{wish}</span>
-                    </li>
-                  ))}
-                </ol>
-              )}
-
-              {imageIds.has(giftee.id) ? (
-                <img
-                  src={`/api/wish-image/${giftee.id}`}
-                  alt={`${giftee.username}'s wish list`}
-                  className="mt-4 w-full rounded-2xl border border-white/10 bg-black/20 object-contain"
-                />
-              ) : null}
-            </section>
-          </div>
+          <RevealCard username={giftee.username} />
         ) : (
           <DrawExperience
             username={me.username}

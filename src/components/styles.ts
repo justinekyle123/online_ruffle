@@ -1,5 +1,7 @@
+// On phones the card chrome is dropped so forms sit flush on the page and feel
+// like a native screen; from sm upwards the floating card comes back.
 export const cardClass =
-  "rounded-3xl border border-white/10 bg-white/[0.045] shadow-[0_24px_80px_-24px_rgba(0,0,0,0.9)] backdrop-blur";
+  "rounded-3xl border border-white/10 bg-white/[0.045] shadow-[0_24px_80px_-24px_rgba(0,0,0,0.9)] backdrop-blur max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none max-sm:backdrop-blur-none";
 
 export const inputClass =
   "w-full rounded-xl border border-white/10 bg-black/30 px-4 py-3 text-[15px] text-white placeholder:text-white/25 transition focus:border-amber-200/60 focus:outline-none focus:ring-2 focus:ring-amber-200/20";
