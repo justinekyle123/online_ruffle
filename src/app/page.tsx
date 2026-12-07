@@ -31,6 +31,14 @@ export default async function HomePage() {
           <p className="mt-4 text-sm text-white/55">Draw a name. Keep it secret. Bring a gift.</p>
         </div>
 
+        <Link
+          href="/wishes"
+          className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-amber-200/35 bg-amber-200/10 px-5 py-3 text-sm font-semibold text-amber-100 transition hover:border-amber-200/60 hover:bg-amber-200/15 hover:text-amber-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200/60"
+        >
+          <span aria-hidden="true">🎁</span>
+          View everyone&apos;s wish lists
+        </Link>
+
         <div className={`${cardClass} mt-8 p-6 sm:p-8`}>
           <h2 className="text-lg font-semibold text-white">Join the exchange</h2>
           <p className="mt-1 text-sm text-white/50">
@@ -47,14 +55,9 @@ export default async function HomePage() {
                 ? "The list is still being built"
                 : `${count} ${count === 1 ? "person" : "people"} on the list`}
             </span>
-            <span className="flex shrink-0 items-center gap-3">
-              <Link href="/wishes" className="transition hover:text-amber-200">
-                Wish lists →
-              </Link>
-              <Link href="/admin" className="transition hover:text-amber-200">
-                Organiser →
-              </Link>
-            </span>
+            <Link href="/admin" className="shrink-0 transition hover:text-amber-200">
+              Organiser →
+            </Link>
           </div>
         </div>
 

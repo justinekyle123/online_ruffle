@@ -86,13 +86,14 @@ export default async function ExchangePage() {
       </div>
 
       <section className={`${cardClass} mt-4 p-6`}>
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-white">Your wish list</h2>
           <Link
             href="/wishes"
-            className="text-xs text-amber-200/80 transition hover:text-amber-100"
+            className="inline-flex items-center gap-2 rounded-full border border-amber-200/35 bg-amber-200/10 px-3.5 py-2 text-sm font-semibold text-amber-100 transition hover:border-amber-200/60 hover:bg-amber-200/15 hover:text-amber-50"
           >
-            See everyone&apos;s lists →
+            <span aria-hidden="true">🎁</span>
+            View wish lists
           </Link>
         </div>
         <p className="mt-1 text-xs text-white/45">
