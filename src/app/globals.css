@@ -1,0 +1,286 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html {
+  min-height: 100%;
+}
+
+body {
+  min-height: 100dvh;
+  color: #f7f3e8;
+  background-color: #06110d;
+  background-image:
+    radial-gradient(55rem 38rem at 12% -12%, rgba(232, 195, 122, 0.14), transparent 62%),
+    radial-gradient(48rem 34rem at 108% 4%, rgba(179, 58, 58, 0.22), transparent 62%),
+    radial-gradient(40rem 30rem at 50% 120%, rgba(52, 120, 92, 0.25), transparent 65%),
+    linear-gradient(180deg, #0a1a13 0%, #06120e 60%, #040c09 100%);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: rgba(232, 195, 122, 0.35);
+  color: #fffdf7;
+}
+
+/* Draw experience animations */
+@keyframes ruffle-gift-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(2deg);
+  }
+}
+
+.gift-float {
+  animation: ruffle-gift-float 3.8s ease-in-out infinite;
+}
+
+@keyframes ruffle-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spin-slow {
+  animation: ruffle-spin 10s linear infinite;
+}
+
+.spin-slow-reverse {
+  animation: ruffle-spin 16s linear infinite reverse;
+}
+
+@keyframes ruffle-flicker {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0) scale(1);
+  }
+}
+
+.name-flicker {
+  animation: ruffle-flicker 0.16s ease-out both;
+}
+
+@keyframes ruffle-halo {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.06);
+  }
+}
+
+.draw-halo {
+  animation: ruffle-halo 4s ease-in-out infinite;
+}
+
+@keyframes ruffle-progress {
+  0%,
+  60% {
+    transform: translateX(-130%);
+  }
+  100% {
+    transform: translateX(130%);
+  }
+}
+
+.progress-shine {
+  position: relative;
+  background-size: 200% 100%;
+}
+
+.progress-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 80%
+  );
+  animation: ruffle-progress 2.2s ease-in-out infinite;
+}
+
+@keyframes ruffle-finale-ring {
+  0% {
+    opacity: 0.75;
+    transform: scale(0.86);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.55);
+  }
+}
+
+.finale-ring {
+  animation: ruffle-finale-ring 0.9s ease-out infinite;
+}
+
+@keyframes ruffle-finale-shake {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  20% {
+    transform: translate3d(-2px, 1px, 0) rotate(-0.2deg);
+  }
+  40% {
+    transform: translate3d(2px, -1px, 0) rotate(0.2deg);
+  }
+  60% {
+    transform: translate3d(-1px, 2px, 0) rotate(-0.1deg);
+  }
+  80% {
+    transform: translate3d(1px, -2px, 0) rotate(0.1deg);
+  }
+}
+
+.finale-shake {
+  animation: ruffle-finale-shake 0.45s ease-in-out infinite;
+}
+
+.finale-halo {
+  animation-duration: 0.9s;
+}
+
+.finale-name {
+  text-shadow: 0 0 28px rgba(232, 195, 122, 0.65);
+  transform: scale(1.06);
+}
+
+.name-flicker {
+  transition:
+    text-shadow 250ms ease,
+    transform 250ms ease;
+}
+
+@keyframes ruffle-countdown {
+  0% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0.85;
+    transform: scale(0.94);
+  }
+}
+
+.countdown-pop {
+  animation: ruffle-countdown 0.9s ease-out both;
+}
+
+@keyframes ruffle-reveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.92) translateY(18px);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.015) translateY(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.reveal-pop {
+  animation: ruffle-reveal 0.7s cubic-bezier(0.22, 0.9, 0.28, 1) both;
+}
+
+@keyframes ruffle-confetti {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -10%, 0) rotate(0deg);
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--drift, 24px), 440px, 0) rotate(560deg);
+  }
+}
+
+.confetti-piece {
+  position: absolute;
+  top: -12px;
+  animation-name: ruffle-confetti;
+  animation-timing-function: cubic-bezier(0.2, 0.6, 0.3, 1);
+  animation-fill-mode: both;
+}
+
+@keyframes ruffle-shine {
+  0%,
+  55% {
+    transform: translateX(-130%);
+  }
+  100% {
+    transform: translateX(130%);
+  }
+}
+
+.draw-cta {
+  position: relative;
+  overflow: hidden;
+}
+
+.draw-cta::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    110deg,
+    transparent 25%,
+    rgba(255, 255, 255, 0.4) 50%,
+    transparent 75%
+  );
+  animation: ruffle-shine 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gift-float,
+  .spin-slow,
+  .spin-slow-reverse,
+  .name-flicker,
+  .draw-halo,
+  .progress-shine::after,
+  .reveal-pop,
+  .confetti-piece,
+  .draw-cta::after,
+  .finale-ring,
+  .finale-shake,
+  .countdown-pop {
+    animation: none !important;
+  }
+
+  .finale-name {
+    text-shadow: none;
+    transform: none;
+  }
+}
