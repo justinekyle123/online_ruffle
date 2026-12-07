@@ -1,3 +1,4 @@
+import { get, put } from "@vercel/blob";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -103,7 +104,6 @@ function serializeStore(store: Store): string {
 type BlobSnapshot = { raw: string | null; etag: string | null };
 
 async function readBlobSnapshot(): Promise<BlobSnapshot> {
-  const { get } = await import("@vercel/blob");
   // useCache: false because a read-modify-write cycle must not start from a
   // CDN copy an earlier overwrite may still be hiding.
   const result = await get(BLOB_PATHNAME, { access: "private", useCache: false });
@@ -112,7 +112,6 @@ async function readBlobSnapshot(): Promise<BlobSnapshot> {
 }
 
 async function writeBlobSnapshot(raw: string, etag: string | null): Promise<void> {
-  const { put } = await import("@vercel/blob");
   await put(BLOB_PATHNAME, raw, {
     access: "private",
     contentType: "application/json",
@@ -163,8 +162,8 @@ function assertWritableFilesystem(): void {
 }
 
 async function readFileStore(): Promise<Store> {
-  assertWritableFilesystem();
-
+  // Reads are allowed without storage so pages still render; the write path is
+  // what explains that a Blob store has to be connected.
   let raw: string;
   try {
     raw = await readFile(STORE_FILE, "utf8");
@@ -206,10 +205,12 @@ function updateFileStore<T>(mutate: (store: Store) => T): Promise<T> {
  * Public API. *
  * ----------- */
 
-export function readStore(): Promise<Store> {
-  return DRIVER === "blob" ? readBlobSnapshot().then((snapshot) =>
-    snapshot.raw === null ? emptyStore() : parseStore(snapshot.raw),
-  ) : readFileStore();
+export async function readStore(): Promise<Store> {
+  if (DRIVER === "blob") {
+    const snapshot = await readBlobSnapshot();
+    return snapshot.raw === null ? emptyStore() : parseStore(snapshot.raw);
+  }
+  return readFileStore();
 }
 
 export function updateStore<T>(mutate: (store: Store) => T): Promise<T> {

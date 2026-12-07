@@ -5,6 +5,9 @@ import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypt
  * included. Participants replace it with their own before they can draw.
  */
 export const DEFAULT_PASSWORD = "jasmi123";
+
+/** The organiser's own password, kept separate from the participant starter password. */
+export const ADMIN_PASSWORD = "necesario123";
 export const PASSWORD_MIN_LENGTH = 8;
 const PASSWORD_MAX_LENGTH = 128;
 const KEY_LENGTH = 64;
@@ -34,6 +37,11 @@ export function verifyPassword(password: string, storedHash: string | null): boo
   } catch {
     return false;
   }
+}
+
+/** Checks the organiser's password. */
+export function verifyAdminPassword(password: string): boolean {
+  return constantTimeEquals(password, ADMIN_PASSWORD);
 }
 
 /** Returns a friendly problem description, or null when the new password is fine. */

@@ -21,8 +21,9 @@ Copy `.env.example` to `.env.local`:
 
 | Variable | Purpose |
 | --- | --- |
-| `SESSION_SECRET` | Optional 32+ character secret used to sign login cookies. If unset, one is generated at `data/.session-secret`. |
-| `DATA_DIR` | Optional folder for the saved data. Defaults to `./data`. |
+| `SESSION_SECRET` | 32+ character secret used to sign login cookies. Optional locally; required on Vercel, otherwise logins reset on every deploy. |
+| `DATA_DIR` | Optional folder for the saved data when using the file store. Defaults to `./data`. |
+| `STORE_DRIVER` | Optional, `file` or `blob`. Picked automatically: `blob` when `BLOB_READ_WRITE_TOKEN` is set. |
 
 The shared starter password is set in `src/lib/password.ts` if you need to change it before the
 party.
@@ -45,12 +46,26 @@ party.
 
 ## Data
 
-Everything is saved in `data/store.json` (plus `data/.session-secret`). Back that folder up if the
-draw matters. It is gitignored.
+The whole store is one JSON document, kept in one of two places:
 
-The app expects a single Node process with a persistent disk — `npm run dev`, or `npm run build`
-then `npm start` on a VPS/container with a volume. Serverless hosts with an ephemeral filesystem
-are not a good fit without swapping the JSON store for a database.
+- **Vercel Blob**, when `BLOB_READ_WRITE_TOKEN` is set. The document is private, lives at
+  `ruffle/store.json` inside the Blob store, and is updated with ETag-checked writes so two people
+  drawing at the same time cannot overwrite each other.
+- **`data/store.json`** (plus `data/.session-secret`) on local or plain Node hosting. It is
+  gitignored, so back that folder up if the draw matters.
+
+## Deploy to Vercel
+
+1. Push the project to a Git repository and import it in Vercel. The framework is detected as
+   Next.js; the default build settings need no changes.
+2. In the project, open **Storage → Create → Blob**, create a store and connect it. Vercel injects
+   `BLOB_READ_WRITE_TOKEN` into the deployment — redeploy if you added the store afterwards.
+   Vercel's filesystem is read-only, so without a Blob store saves fail with a message asking for
+   one.
+3. Add a `SESSION_SECRET` environment variable (32+ random characters, e.g. `openssl rand -hex 32`)
+   for Production and Preview so sign-ins survive redeploys.
+4. Deploy and open `/admin` to add the participants. A fresh deployment starts with an empty list:
+   the local `data/` folder is not part of the repository.
 
 Run it behind HTTPS in production: login cookies are marked `Secure` in production builds.
 

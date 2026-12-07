@@ -23,7 +23,6 @@ export default async function AdminDashboardPage() {
   const started = drawn > 0;
   const locked = store.assignmentsLockedAt !== null;
   const progress = participants.length > 0 ? Math.round((drawn / participants.length) * 100) : 0;
-  const usernameById = new Map(participants.map((participant) => [participant.id, participant.username]));
 
   const statusCopy =
     participants.length === 0
@@ -108,13 +107,11 @@ export default async function AdminDashboardPage() {
         ) : (
           <ul className="mt-4 space-y-2">
             {participants.map((participant, index) => {
-              const giftee = participant.gifteeId
-                ? usernameById.get(participant.gifteeId) ?? "someone removed"
-                : null;
-              const detail = participant.drawnAt && giftee
-                ? `Drew ${giftee}`
-                : giftee
-                  ? `Assigned ${giftee} — hasn't drawn yet`
+              // The organiser only sees who has drawn, never who anyone picked.
+              const detail = participant.drawnAt
+                ? "Drew their partner"
+                : participant.gifteeId
+                  ? "Assigned — hasn't drawn yet"
                   : "Waiting for the draw to start";
 
               return (

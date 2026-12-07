@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
-import { verifyPassword } from "./password";
+import { verifyAdminPassword } from "./password";
 import { readStore, type Participant } from "./store";
 import { getSession, type Session } from "./session";
 
 export function checkAdminPassword(input: string): boolean {
-  return verifyPassword(input, null);
+  return verifyAdminPassword(input);
 }
 
 export async function requireAdmin(): Promise<Session> {
