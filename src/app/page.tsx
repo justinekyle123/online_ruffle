@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/login-form";
 import { cardClass } from "@/components/styles";
+import { DEFAULT_PASSWORD } from "@/lib/password";
 import { getSession } from "@/lib/session";
 import { readStore } from "@/lib/store";
 
@@ -33,9 +34,12 @@ export default async function HomePage() {
         <div className={`${cardClass} mt-8 p-6 sm:p-8`}>
           <h2 className="text-lg font-semibold text-white">Join the exchange</h2>
           <p className="mt-1 text-sm text-white/50">
-            Log in with the username and starter password the organiser gave you.
+            Pick your name and sign in with the starter password.
           </p>
-          <LoginForm />
+          <LoginForm
+            usernames={store.participants.map((participant) => participant.username)}
+            starterPassword={DEFAULT_PASSWORD}
+          />
 
           <div className="mt-6 flex items-center justify-between gap-3 border-t border-white/10 pt-4 text-xs text-white/40">
             <span>

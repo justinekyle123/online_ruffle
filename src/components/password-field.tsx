@@ -9,12 +9,14 @@ export function PasswordField({
   autoComplete = "new-password",
   placeholder = "••••••••",
   hint,
+  defaultValue,
 }: {
   name: string;
   label: string;
   autoComplete?: string;
   placeholder?: string;
   hint?: string;
+  defaultValue?: string;
 }) {
   const id = useId();
   const [visible, setVisible] = useState(false);
@@ -32,6 +34,7 @@ export function PasswordField({
           required
           autoComplete={autoComplete}
           placeholder={placeholder}
+          defaultValue={defaultValue}
           spellCheck={false}
           className={`${inputClass} pr-16`}
         />
