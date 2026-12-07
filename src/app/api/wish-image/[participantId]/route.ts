@@ -3,11 +3,13 @@ import { readWishImage } from "@/lib/wish-image";
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ participantId: string }> },
 ) {
   const { participantId } = await params;
-  const image = await readWishImage(participantId);
+  const slotParam = new URL(request.url).searchParams.get("slot");
+  const slot = slotParam === null ? 1 : Number(slotParam);
+  const image = await readWishImage(participantId, slot);
   if (!image) return new Response("Not found", { status: 404 });
 
   return new Response(Uint8Array.from(Buffer.from(image.base64, "base64")), {

@@ -9,7 +9,7 @@ import { WishListForm } from "@/components/wish-list-form";
 import { cardClass, secondaryButtonClass } from "@/components/styles";
 import { getSession } from "@/lib/session";
 import { readStore } from "@/lib/store";
-import { listWishImageIds } from "@/lib/wish-image";
+import { listWishPhotos } from "@/lib/wish-image";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +44,7 @@ export default async function ExchangePage() {
     : undefined;
   const revealed = Boolean(me.drawnAt && giftee);
   const needsPassword = !me.passwordHash;
-  const imageIds = await listWishImageIds();
+  const photos = await listWishPhotos();
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-4 py-6 sm:px-5 sm:py-12">
@@ -100,7 +100,7 @@ export default async function ExchangePage() {
           Tell everyone what you would like. Only your list is shared, never your draw.
         </p>
         <WishListForm wishes={me.wishes} />
-        <WishImageForm hasImage={imageIds.has(me.id)} />
+        <WishImageForm participantId={me.id} photoSlots={photos.get(me.id) ?? []} />
       </section>
 
       <p className="mt-6 text-center text-xs text-white/30">Only you can see your draw.</p>

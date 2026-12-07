@@ -17,7 +17,13 @@ import type { DrawResult, FormState } from "@/lib/forms";
 import { hashPassword, passwordProblem, verifyPassword } from "@/lib/password";
 import { createSession, destroySession, getSession } from "@/lib/session";
 import { readStore, updateStore, UserError } from "@/lib/store";
-import { deleteWishImage, saveWishImage } from "@/lib/wish-image";
+import {
+  deleteWishImage,
+  isWishImageSlot,
+  listParticipantPhotos,
+  MAX_WISH_IMAGES,
+  saveWishImage,
+} from "@/lib/wish-image";
 
 function describeError(error: unknown): string {
   if (error instanceof UserError) return error.message;
@@ -111,20 +117,44 @@ export async function saveWishes(
   return { okCount: previous.okCount + 1 };
 }
 
-export async function uploadWishImage(
+export async function uploadWishImages(
   previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
   const session = await getSession();
   if (!session || session.role !== "participant") redirect("/");
 
-  const file = formData.get("image");
-  if (!(file instanceof File) || file.size === 0) {
-    return { okCount: previous.okCount, error: "Choose an image to upload." };
+  const files = formData
+    .getAll("images")
+    .filter((entry): entry is File => entry instanceof File && entry.size > 0);
+
+  if (files.length === 0) {
+    return { okCount: previous.okCount, error: "Choose at least one image to upload." };
+  }
+  if (files.length > MAX_WISH_IMAGES) {
+    return {
+      okCount: previous.okCount,
+      error: `Choose at most ${MAX_WISH_IMAGES} images at a time.`,
+    };
   }
 
   try {
-    await saveWishImage(session.sub, file);
+    const taken = await listParticipantPhotos(session.sub);
+    const free: number[] = [];
+    for (let slot = 1; slot <= MAX_WISH_IMAGES; slot += 1) {
+      if (!taken.includes(slot)) free.push(slot);
+    }
+    if (free.length < files.length) {
+      throw new UserError(
+        taken.length >= MAX_WISH_IMAGES
+          ? `You already have ${MAX_WISH_IMAGES} photos. Remove one before adding another.`
+          : `You can keep ${MAX_WISH_IMAGES} photos. You have room for ${free.length} more.`,
+      );
+    }
+
+    for (const [index, file] of files.entries()) {
+      await saveWishImage(session.sub, free[index], file);
+    }
   } catch (error) {
     return { okCount: previous.okCount, error: describeError(error) };
   }
@@ -134,11 +164,14 @@ export async function uploadWishImage(
   return { okCount: previous.okCount + 1 };
 }
 
-export async function removeWishImage(): Promise<void> {
+export async function removeWishImage(formData: FormData): Promise<void> {
   const session = await getSession();
   if (!session || session.role !== "participant") redirect("/");
 
-  await deleteWishImage(session.sub);
+  const slot = Number(formData.get("slot") ?? "");
+  if (!isWishImageSlot(slot)) return;
+
+  await deleteWishImage(session.sub, slot);
   revalidatePath("/exchange");
   revalidatePath("/wishes");
 }

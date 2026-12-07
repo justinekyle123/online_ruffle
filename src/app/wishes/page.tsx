@@ -3,14 +3,14 @@ import { WishListSearch } from "@/components/wish-list-search";
 import { cardClass, secondaryButtonClass } from "@/components/styles";
 import { getSession } from "@/lib/session";
 import { readStore } from "@/lib/store";
-import { listWishImageIds } from "@/lib/wish-image";
+import { listWishPhotos } from "@/lib/wish-image";
 
 export const dynamic = "force-dynamic";
 
 export default async function WishesPage() {
-  const [store, imageIds, session] = await Promise.all([
+  const [store, photos, session] = await Promise.all([
     readStore(),
-    listWishImageIds(),
+    listWishPhotos(),
     getSession(),
   ]);
 
@@ -20,12 +20,15 @@ export default async function WishesPage() {
       : undefined;
 
   const people = store.participants
-    .filter((participant) => participant.wishes.length > 0 || imageIds.has(participant.id))
+    .filter(
+      (participant) =>
+        participant.wishes.length > 0 || (photos.get(participant.id)?.length ?? 0) > 0,
+    )
     .map((participant) => ({
       id: participant.id,
       username: participant.username,
       wishes: participant.wishes,
-      hasImage: imageIds.has(participant.id),
+      photoSlots: photos.get(participant.id) ?? [],
     }));
 
   return (

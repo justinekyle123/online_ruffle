@@ -7,7 +7,7 @@ export type WishCard = {
   id: string;
   username: string;
   wishes: string[];
-  hasImage: boolean;
+  photoSlots: number[];
 };
 
 export function WishListSearch({ people }: { people: WishCard[] }) {
@@ -56,12 +56,21 @@ export function WishListSearch({ people }: { people: WishCard[] }) {
                 </ol>
               ) : null}
 
-              {person.hasImage ? (
-                <img
-                  src={`/api/wish-image/${person.id}`}
-                  alt={`${person.username}'s wish list`}
-                  className="mt-4 w-full rounded-2xl border border-white/10 bg-black/20 object-contain"
-                />
+              {person.photoSlots.length > 0 ? (
+                <div
+                  className={`mt-4 grid gap-2 ${
+                    person.photoSlots.length === 1 ? "grid-cols-1" : "grid-cols-2"
+                  }`}
+                >
+                  {person.photoSlots.map((slot) => (
+                    <img
+                      key={slot}
+                      src={`/api/wish-image/${person.id}?slot=${slot}`}
+                      alt={`${person.username}'s wish list photo ${slot}`}
+                      className="w-full rounded-2xl border border-white/10 bg-black/20 object-contain"
+                    />
+                  ))}
+                </div>
               ) : null}
             </li>
           ))}

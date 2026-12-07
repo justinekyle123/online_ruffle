@@ -60,9 +60,11 @@ The whole store is one JSON document, kept in one of two places:
 - **`data/store.json`** (plus `data/.session-secret`) on local or plain Node hosting. It is
   gitignored, so back that folder up if the draw matters.
 
-Wish list photos are kept out of that document: they live in the `ruffle_wish_images` table
-(or `data/wish-images/` with the file store) and are served from `/api/wish-image/<id>`. Both
-tables are created automatically on first use.
+Wish list photos are kept out of that document: they live in the `ruffle_wish_photos` table
+(or `data/wish-images/<id>/` with the file store) and are served from
+`/api/wish-image/<id>?slot=<1-3>`. Each person can keep up to three photos (2 MB each), and both
+tables are created automatically on first use. Photos uploaded before slots existed are still
+served as slot 1.
 
 ## Deploy to Vercel
 
