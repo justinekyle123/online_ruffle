@@ -13,7 +13,8 @@ npm run dev
 
 - Participants: <http://localhost:3000>
 - Organiser console: <http://localhost:3000/admin>
-- Shared starter password (participants and organiser): `jasmi123`
+- Shared starter password (participants): `jasmi123`
+- Organiser password for `/admin`: `necesario123`
 
 ## Configuration
 
@@ -25,13 +26,14 @@ Copy `.env.example` to `.env.local`:
 | `DATA_DIR` | Optional folder for the saved data when using the file store. Defaults to `./data`. |
 | `STORE_DRIVER` | Optional, `file` or `blob`. Picked automatically: `blob` when `BLOB_READ_WRITE_TOKEN` is set. |
 
-The shared starter password is set in `src/lib/password.ts` if you need to change it before the
-party.
+Both passwords are constants in `src/lib/password.ts` (`DEFAULT_PASSWORD` for participants,
+`ADMIN_PASSWORD` for the organiser) if you need to change them before the party.
 
 ## How it works
 
-1. The organiser opens `/admin`, signs in with the shared starter password, adds each
-   participant's username, and shares the username and starter password privately.
+1. The organiser opens `/admin`, signs in with the organiser password, adds each participant's
+   username, and shares the username and starter password privately. The console shows who has
+   drawn but never which name anyone was assigned.
 2. A participant signs in at `/` with that username and starter password. Before drawing they
    must choose their own password (with a show/hide toggle and a repeat field). Passwords are
    stored as salted scrypt hashes in `data/store.json`.

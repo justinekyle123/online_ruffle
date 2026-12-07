@@ -1,8 +1,9 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 
 /**
- * The one shared starter password for everyone in the exchange, organiser
- * included. Participants replace it with their own before they can draw.
+ * The one shared starter password for everyone in the exchange. Participants
+ * replace it with their own before they can draw. The organiser has their own
+ * separate password below.
  */
 export const DEFAULT_PASSWORD = "jasmi123";
 

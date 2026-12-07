@@ -24,7 +24,7 @@ export default async function AdminLoginPage() {
         <div className={`${cardClass} mt-7 p-6`}>
           <AdminLoginForm />
           <p className="mt-5 rounded-xl border border-amber-200/15 bg-amber-200/[0.06] px-3 py-2 text-[11px] leading-relaxed text-amber-100/70">
-            The organiser uses the same starter password as everyone else.
+            The organiser password is separate from the starter password participants use.
           </p>
         </div>
 
