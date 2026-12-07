@@ -30,6 +30,30 @@ export class UserError extends Error {
 export const DATA_DIR = process.env.DATA_DIR ?? path.join(process.cwd(), "data");
 const STORE_FILE = path.join(DATA_DIR, "store.json");
 
+/**
+ * Where the store is kept.
+ *
+ * Local Node hosting writes `data/store.json` to disk. Serverless hosts such as
+ * Vercel have a read-only, ephemeral filesystem, so there the single document
+ * lives in Vercel Blob instead. Connecting a Blob store to the project sets
+ * `BLOB_READ_WRITE_TOKEN`, which switches the driver automatically.
+ */
+const DRIVER: "blob" | "file" =
+  (process.env.STORE_DRIVER ?? "").toLowerCase() === "blob" ||
+  Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID)
+    ? "blob"
+    : "file";
+
+/** Pathname of the document inside the Blob store. */
+const BLOB_PATHNAME = process.env.STORE_BLOB_PATHNAME ?? "ruffle/store.json";
+
+/** How many read-modify-write attempts a concurrent update gets before giving up. */
+const MAX_WRITE_ATTEMPTS = 8;
+
+function emptyStore(): Store {
+  return { participants: [], assignmentsLockedAt: null };
+}
+
 function normalizeParticipant(value: unknown): Participant | null {
   if (!value || typeof value !== "object") return null;
   const record = value as Record<string, unknown>;
@@ -46,22 +70,12 @@ function normalizeParticipant(value: unknown): Participant | null {
   };
 }
 
-export async function readStore(): Promise<Store> {
-  let raw: string;
-  try {
-    raw = await readFile(STORE_FILE, "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return { participants: [], assignmentsLockedAt: null };
-    }
-    throw error;
-  }
-
+function parseStore(raw: string): Store {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    throw new UserError("The saved gift exchange file could not be read. Check data/store.json.");
+    throw new UserError("The saved gift exchange data could not be read: it is not valid JSON.");
   }
 
   const record = (parsed ?? {}) as Record<string, unknown>;
@@ -78,24 +92,126 @@ export async function readStore(): Promise<Store> {
   };
 }
 
-async function writeStore(store: Store): Promise<void> {
+function serializeStore(store: Store): string {
+  return `${JSON.stringify(store, null, 2)}\n`;
+}
+
+/* ------------------------------------------------------------------ *
+ * Vercel Blob driver: one private document, updated with ETag checks. *
+ * ------------------------------------------------------------------ */
+
+type BlobSnapshot = { raw: string | null; etag: string | null };
+
+async function readBlobSnapshot(): Promise<BlobSnapshot> {
+  const { get } = await import("@vercel/blob");
+  // useCache: false because a read-modify-write cycle must not start from a
+  // CDN copy an earlier overwrite may still be hiding.
+  const result = await get(BLOB_PATHNAME, { access: "private", useCache: false });
+  if (!result || result.statusCode !== 200) return { raw: null, etag: null };
+  return { raw: await new Response(result.stream).text(), etag: result.blob.etag || null };
+}
+
+async function writeBlobSnapshot(raw: string, etag: string | null): Promise<void> {
+  const { put } = await import("@vercel/blob");
+  await put(BLOB_PATHNAME, raw, {
+    access: "private",
+    contentType: "application/json",
+    addRandomSuffix: false,
+    cacheControlMaxAge: 60,
+    // With an ETag the write only lands if nobody else changed the document
+    // since we read it. Without one (first write) it only lands if the
+    // document still does not exist, so two simultaneous first writes conflict.
+    ...(etag ? { allowOverwrite: true, ifMatch: etag } : {}),
+  });
+}
+
+function isWriteConflict(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  if (error.name === "BlobPreconditionFailedError") return true;
+  return /precondition|already exists|conflict/i.test(error.message);
+}
+
+async function updateBlobStore<T>(mutate: (store: Store) => T): Promise<T> {
+  for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt += 1) {
+    const snapshot = await readBlobSnapshot();
+    const store = snapshot.raw === null ? emptyStore() : parseStore(snapshot.raw);
+    const result = mutate(store);
+
+    try {
+      await writeBlobSnapshot(serializeStore(store), snapshot.etag);
+      return result;
+    } catch (error) {
+      if (!isWriteConflict(error) || attempt === MAX_WRITE_ATTEMPTS - 1) throw error;
+      // Someone else wrote between our read and our write: re-read and retry.
+      await new Promise((resolve) => setTimeout(resolve, 25 * (attempt + 1)));
+    }
+  }
+
+  throw new UserError("The draw is busy right now. Please try again in a moment.");
+}
+
+/* ------------------------------------------- *
+ * Filesystem driver: the original data/ file. *
+ * ------------------------------------------- */
+
+function assertWritableFilesystem(): void {
+  if (process.env.VERCEL) {
+    throw new UserError(
+      "No storage is connected. Add a Vercel Blob store to this project (Storage → Blob) and redeploy so the draw can be saved.",
+    );
+  }
+}
+
+async function readFileStore(): Promise<Store> {
+  assertWritableFilesystem();
+
+  let raw: string;
+  try {
+    raw = await readFile(STORE_FILE, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return emptyStore();
+    throw error;
+  }
+
+  return parseStore(raw);
+}
+
+async function writeFileStore(store: Store): Promise<void> {
+  assertWritableFilesystem();
   await mkdir(DATA_DIR, { recursive: true });
+  // Write to a temporary file and rename so a crash cannot leave a half-written
+  // store behind.
   const temporary = `${STORE_FILE}.${process.pid}.${Date.now()}.tmp`;
-  await writeFile(temporary, `${JSON.stringify(store, null, 2)}\n`, "utf8");
+  await writeFile(temporary, serializeStore(store), "utf8");
   await rename(temporary, STORE_FILE);
 }
 
-// Serialize read-modify-write cycles so two people drawing at once cannot clash.
+// Serialize read-modify-write cycles inside one process so two people drawing
+// at once cannot clash on the local file.
 let writeQueue: Promise<unknown> = Promise.resolve();
 
-export function updateStore<T>(mutate: (store: Store) => T): Promise<T> {
+function updateFileStore<T>(mutate: (store: Store) => T): Promise<T> {
   const task = async () => {
-    const store = await readStore();
+    const store = await readFileStore();
     const result = mutate(store);
-    await writeStore(store);
+    await writeFileStore(store);
     return result;
   };
   const run = writeQueue.then(task, task);
   writeQueue = run.catch(() => undefined);
   return run;
+}
+
+/* ----------- *
+ * Public API. *
+ * ----------- */
+
+export function readStore(): Promise<Store> {
+  return DRIVER === "blob" ? readBlobSnapshot().then((snapshot) =>
+    snapshot.raw === null ? emptyStore() : parseStore(snapshot.raw),
+  ) : readFileStore();
+}
+
+export function updateStore<T>(mutate: (store: Store) => T): Promise<T> {
+  return DRIVER === "blob" ? updateBlobStore(mutate) : updateFileStore(mutate);
 }

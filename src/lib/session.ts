@@ -25,12 +25,22 @@ async function loadSecret(): Promise<Buffer> {
     const stored = (await readFile(SECRET_FILE, "utf8")).trim();
     if (/^[0-9a-f]{64}$/.test(stored)) return Buffer.from(stored, "hex");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      console.warn(`Could not read ${SECRET_FILE}:`, (error as Error).message);
+    }
   }
 
   const created = randomBytes(32);
-  await mkdir(DATA_DIR, { recursive: true });
-  await writeFile(SECRET_FILE, created.toString("hex"), { encoding: "utf8", mode: 0o600 });
+  try {
+    await mkdir(DATA_DIR, { recursive: true });
+    await writeFile(SECRET_FILE, created.toString("hex"), { encoding: "utf8", mode: 0o600 });
+  } catch {
+    // Serverless hosts have a read-only filesystem. The app keeps working, but
+    // every redeploy invalidates the cookies it signed, so logins must be redone.
+    console.warn(
+      "Could not save a session secret to disk; set SESSION_SECRET (32+ characters) to keep logins valid across deploys.",
+    );
+  }
   return created;
 }
 
