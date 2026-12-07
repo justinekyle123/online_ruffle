@@ -22,9 +22,10 @@ Copy `.env.example` to `.env.local`:
 
 | Variable | Purpose |
 | --- | --- |
+| `DATABASE_URL` | Postgres connection string (Neon). Required on Vercel; when set the store lives in the database instead of a file. `POSTGRES_URL` is also accepted. |
 | `SESSION_SECRET` | 32+ character secret used to sign login cookies. Optional locally; required on Vercel, otherwise logins reset on every deploy. |
 | `DATA_DIR` | Optional folder for the saved data when using the file store. Defaults to `./data`. |
-| `STORE_DRIVER` | Optional, `file` or `blob`. Picked automatically: `blob` when `BLOB_READ_WRITE_TOKEN` is set. |
+| `STORE_DRIVER` | Optional, `file` forces the local JSON file even when `DATABASE_URL` is set. |
 
 Both passwords are constants in `src/lib/password.ts` (`DEFAULT_PASSWORD` for participants,
 `ADMIN_PASSWORD` for the organiser) if you need to change them before the party.
@@ -45,14 +46,16 @@ Both passwords are constants in `src/lib/password.ts` (`DEFAULT_PASSWORD` for pa
    ever sees their own partner.
 5. Adding or removing people is blocked once someone has drawn. Use **Reset the draw** in the
    organiser console to clear every assignment and start again.
+6. From `/exchange` a participant can write a wish list — up to 10 gifts, one per line. Every list
+   is public at `/wishes`, so people can see what others are hoping for; the draw stays private.
 
 ## Data
 
 The whole store is one JSON document, kept in one of two places:
 
-- **Vercel Blob**, when `BLOB_READ_WRITE_TOKEN` is set. The document is private, lives at
-  `ruffle/store.json` inside the Blob store, and is updated with ETag-checked writes so two people
-  drawing at the same time cannot overwrite each other.
+- **Neon Postgres**, when `DATABASE_URL` is set. It lives in the `ruffle_store` table, which the
+  app creates on first use, and is written with an optimistic version check so two people updating
+  at the same time cannot overwrite each other.
 - **`data/store.json`** (plus `data/.session-secret`) on local or plain Node hosting. It is
   gitignored, so back that folder up if the draw matters.
 
@@ -60,10 +63,10 @@ The whole store is one JSON document, kept in one of two places:
 
 1. Push the project to a Git repository and import it in Vercel. The framework is detected as
    Next.js; the default build settings need no changes.
-2. In the project, open **Storage → Create → Blob**, create a store and connect it. Vercel injects
-   `BLOB_READ_WRITE_TOKEN` into the deployment — redeploy if you added the store afterwards.
-   Vercel's filesystem is read-only, so without a Blob store saves fail with a message asking for
-   one.
+2. In the project, open **Storage → Create → Neon**, create a database and connect it to the
+   project. Vercel injects `DATABASE_URL` into the deployment — redeploy if you added the database
+   afterwards. Vercel's filesystem is read-only, so without a database, saves fail with a message
+   asking for one. The table is created automatically on the first save.
 3. Add a `SESSION_SECRET` environment variable (32+ random characters, e.g. `openssl rand -hex 32`)
    for Production and Preview so sign-ins survive redeploys.
 4. Deploy and open `/admin` to add the participants. A fresh deployment starts with an empty list:

@@ -1,8 +1,10 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { signOut } from "@/app/actions";
 import { DrawExperience } from "@/components/draw-experience";
 import { RevealCard } from "@/components/reveal-card";
 import { SetPasswordForm } from "@/components/set-password-form";
+import { WishListForm } from "@/components/wish-list-form";
 import { cardClass, secondaryButtonClass } from "@/components/styles";
 import { getSession } from "@/lib/session";
 import { readStore } from "@/lib/store";
@@ -80,7 +82,23 @@ export default async function ExchangePage() {
         )}
       </div>
 
-      <p className="text-center text-xs text-white/30">Only you can see your draw.</p>
+      <section className={`${cardClass} mt-4 p-6`}>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-base font-semibold text-white">Your wish list</h2>
+          <Link
+            href="/wishes"
+            className="text-xs text-amber-200/80 transition hover:text-amber-100"
+          >
+            See everyone&apos;s lists →
+          </Link>
+        </div>
+        <p className="mt-1 text-xs text-white/45">
+          Tell everyone what you would like. Only your list is shared, never your draw.
+        </p>
+        <WishListForm wishes={me.wishes} />
+      </section>
+
+      <p className="mt-6 text-center text-xs text-white/30">Only you can see your draw.</p>
     </main>
   );
 }

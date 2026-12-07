@@ -19,6 +19,25 @@ export function validateUsername(raw: string): string {
   return username;
 }
 
+export const MAX_WISHES = 10;
+export const MAX_WISH_LENGTH = 140;
+
+/** Turns the one-per-line wish list textarea into a clean list. */
+export function parseWishes(raw: string): string[] {
+  const wishes = raw
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+
+  if (wishes.length > MAX_WISHES) {
+    throw new UserError(`Keep the list to at most ${MAX_WISHES} wishes.`);
+  }
+  if (wishes.some((wish) => wish.length > MAX_WISH_LENGTH)) {
+    throw new UserError(`Keep each wish under ${MAX_WISH_LENGTH} characters.`);
+  }
+  return wishes;
+}
+
 /** Case- and whitespace-insensitive key used to match logins and duplicates. */
 export function usernameKey(raw: string): string {
   return normalizeUsername(raw).toLowerCase();

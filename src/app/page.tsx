@@ -43,9 +43,14 @@ export default async function HomePage() {
                 ? "The list is still being built"
                 : `${count} ${count === 1 ? "person" : "people"} on the list`}
             </span>
-            <Link href="/admin" className="shrink-0 transition hover:text-amber-200">
-              Organiser →
-            </Link>
+            <span className="flex shrink-0 items-center gap-3">
+              <Link href="/wishes" className="transition hover:text-amber-200">
+                Wish lists →
+              </Link>
+              <Link href="/admin" className="transition hover:text-amber-200">
+                Organiser →
+              </Link>
+            </span>
           </div>
         </div>
 

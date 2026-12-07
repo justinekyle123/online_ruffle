@@ -8,6 +8,7 @@ import {
   ensureAssignments,
   hasDrawn,
   normalizeUsername,
+  parseWishes,
   resetAssignments,
   usernameKey,
   validateUsername,
@@ -83,6 +84,32 @@ export async function setParticipantPassword(
   return { okCount: previous.okCount + 1 };
 }
 
+export async function saveWishes(
+  previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const session = await getSession();
+  if (!session || session.role !== "participant") redirect("/");
+
+  try {
+    const wishes = parseWishes(String(formData.get("wishes") ?? ""));
+
+    await updateStore((store) => {
+      const me = store.participants.find((participant) => participant.id === session.sub);
+      if (!me) {
+        throw new UserError("Your name is no longer on the list. Ask the organiser to add you again.");
+      }
+      me.wishes = wishes;
+    });
+  } catch (error) {
+    return { okCount: previous.okCount, error: describeError(error) };
+  }
+
+  revalidatePath("/exchange");
+  revalidatePath("/wishes");
+  return { okCount: previous.okCount + 1 };
+}
+
 export async function adminLogin(
   previous: FormState,
   formData: FormData,
@@ -131,6 +158,7 @@ export async function addParticipant(
         gifteeId: null,
         drawnAt: null,
         passwordHash: null,
+        wishes: [],
       });
     });
   } catch (error) {

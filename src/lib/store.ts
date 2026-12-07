@@ -1,6 +1,6 @@
-import { get, put } from "@vercel/blob";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { ensureSchema, getDatabase, hasDatabase } from "./db";
 
 export type Participant = {
   id: string;
@@ -12,6 +12,8 @@ export type Participant = {
   drawnAt: string | null;
   /** Salted hash of the participant's own password. Null until they set one. */
   passwordHash: string | null;
+  /** Gifts this person hopes for, visible to everyone. */
+  wishes: string[];
 };
 
 export type Store = {
@@ -34,19 +36,14 @@ const STORE_FILE = path.join(DATA_DIR, "store.json");
 /**
  * Where the store is kept.
  *
- * Local Node hosting writes `data/store.json` to disk. Serverless hosts such as
- * Vercel have a read-only, ephemeral filesystem, so there the single document
- * lives in Vercel Blob instead. Connecting a Blob store to the project sets
- * `BLOB_READ_WRITE_TOKEN`, which switches the driver automatically.
+ * A Postgres connection string (Neon, via `DATABASE_URL` / `POSTGRES_URL`) wins,
+ * which is what a Vercel deployment uses because its filesystem is read-only.
+ * Without one the store is the local `data/store.json` file.
  */
-const DRIVER: "blob" | "file" =
-  (process.env.STORE_DRIVER ?? "").toLowerCase() === "blob" ||
-  Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID)
-    ? "blob"
-    : "file";
-
-/** Pathname of the document inside the Blob store. */
-const BLOB_PATHNAME = process.env.STORE_BLOB_PATHNAME ?? "ruffle/store.json";
+const DRIVER: "postgres" | "file" =
+  (process.env.STORE_DRIVER ?? "").toLowerCase() === "file" || !hasDatabase()
+    ? "file"
+    : "postgres";
 
 /** How many read-modify-write attempts a concurrent update gets before giving up. */
 const MAX_WRITE_ATTEMPTS = 8;
@@ -55,10 +52,18 @@ function emptyStore(): Store {
   return { participants: [], assignmentsLockedAt: null };
 }
 
+function normalizeWishes(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((wish): wish is string => typeof wish === "string")
+    .map((wish) => wish.trim())
+    .filter((wish) => wish.length > 0);
+}
+
 function normalizeParticipant(value: unknown): Participant | null {
   if (!value || typeof value !== "object") return null;
   const record = value as Record<string, unknown>;
-  const { id, username, createdAt, gifteeId, drawnAt, passwordHash } = record;
+  const { id, username, createdAt, gifteeId, drawnAt, passwordHash, wishes } = record;
   if (typeof id !== "string" || !id) return null;
   if (typeof username !== "string" || !username) return null;
   return {
@@ -68,15 +73,18 @@ function normalizeParticipant(value: unknown): Participant | null {
     gifteeId: typeof gifteeId === "string" ? gifteeId : null,
     drawnAt: typeof drawnAt === "string" ? drawnAt : null,
     passwordHash: typeof passwordHash === "string" ? passwordHash : null,
+    wishes: normalizeWishes(wishes),
   };
 }
 
-function parseStore(raw: string): Store {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    throw new UserError("The saved gift exchange data could not be read: it is not valid JSON.");
+function parseStore(raw: string | unknown): Store {
+  let parsed: unknown = raw;
+  if (typeof raw === "string") {
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw new UserError("The saved gift exchange data could not be read: it is not valid JSON.");
+    }
   }
 
   const record = (parsed ?? {}) as Record<string, unknown>;
@@ -97,50 +105,62 @@ function serializeStore(store: Store): string {
   return `${JSON.stringify(store, null, 2)}\n`;
 }
 
-/* ------------------------------------------------------------------ *
- * Vercel Blob driver: one private document, updated with ETag checks. *
- * ------------------------------------------------------------------ */
+/* --------------------------------------------------------------- *
+ * Postgres driver: one row holding the document, optimistic writes. *
+ * --------------------------------------------------------------- */
 
-type BlobSnapshot = { raw: string | null; etag: string | null };
+class WriteConflict extends Error {}
 
-async function readBlobSnapshot(): Promise<BlobSnapshot> {
-  // useCache: false because a read-modify-write cycle must not start from a
-  // CDN copy an earlier overwrite may still be hiding.
-  const result = await get(BLOB_PATHNAME, { access: "private", useCache: false });
-  if (!result || result.statusCode !== 200) return { raw: null, etag: null };
-  return { raw: await new Response(result.stream).text(), etag: result.blob.etag || null };
+type Row = { data: unknown; version: number };
+
+async function readPostgresStore(): Promise<{ store: Store; version: number | null }> {
+  const sql = getDatabase();
+  if (!sql) throw new UserError("No database is configured.");
+  await ensureSchema(sql);
+
+  const rows = (await sql`SELECT data, version FROM ruffle_store WHERE id = 1`) as Row[];
+  const row = rows[0];
+  if (!row) return { store: emptyStore(), version: null };
+  return { store: parseStore(row.data), version: Number(row.version) };
 }
 
-async function writeBlobSnapshot(raw: string, etag: string | null): Promise<void> {
-  await put(BLOB_PATHNAME, raw, {
-    access: "private",
-    contentType: "application/json",
-    addRandomSuffix: false,
-    cacheControlMaxAge: 60,
-    // With an ETag the write only lands if nobody else changed the document
-    // since we read it. Without one (first write) it only lands if the
-    // document still does not exist, so two simultaneous first writes conflict.
-    ...(etag ? { allowOverwrite: true, ifMatch: etag } : {}),
-  });
+async function writePostgresStore(store: Store, version: number | null): Promise<void> {
+  const sql = getDatabase();
+  if (!sql) throw new UserError("No database is configured.");
+  const data = JSON.stringify(store);
+
+  if (version === null) {
+    // Create the row only if nobody else created it first.
+    const inserted = await sql`
+      INSERT INTO ruffle_store (id, data, version) VALUES (1, ${data}::jsonb, 1)
+      ON CONFLICT (id) DO NOTHING
+      RETURNING id
+    `;
+    if (inserted.length === 0) throw new WriteConflict();
+    return;
+  }
+
+  // The version guard means a write only lands if the row is unchanged since
+  // we read it, so two people updating at once cannot overwrite each other.
+  const updated = await sql`
+    UPDATE ruffle_store
+    SET data = ${data}::jsonb, version = version + 1, updated_at = now()
+    WHERE id = 1 AND version = ${version}
+    RETURNING id
+  `;
+  if (updated.length === 0) throw new WriteConflict();
 }
 
-function isWriteConflict(error: unknown): boolean {
-  if (!(error instanceof Error)) return false;
-  if (error.name === "BlobPreconditionFailedError") return true;
-  return /precondition|already exists|conflict/i.test(error.message);
-}
-
-async function updateBlobStore<T>(mutate: (store: Store) => T): Promise<T> {
+async function updatePostgresStore<T>(mutate: (store: Store) => T): Promise<T> {
   for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt += 1) {
-    const snapshot = await readBlobSnapshot();
-    const store = snapshot.raw === null ? emptyStore() : parseStore(snapshot.raw);
+    const { store, version } = await readPostgresStore();
     const result = mutate(store);
 
     try {
-      await writeBlobSnapshot(serializeStore(store), snapshot.etag);
+      await writePostgresStore(store, version);
       return result;
     } catch (error) {
-      if (!isWriteConflict(error) || attempt === MAX_WRITE_ATTEMPTS - 1) throw error;
+      if (!(error instanceof WriteConflict) || attempt === MAX_WRITE_ATTEMPTS - 1) throw error;
       // Someone else wrote between our read and our write: re-read and retry.
       await new Promise((resolve) => setTimeout(resolve, 25 * (attempt + 1)));
     }
@@ -150,20 +170,20 @@ async function updateBlobStore<T>(mutate: (store: Store) => T): Promise<T> {
 }
 
 /* ------------------------------------------- *
- * Filesystem driver: the original data/ file. *
+ * Filesystem driver: the local data/ file.    *
  * ------------------------------------------- */
 
 function assertWritableFilesystem(): void {
   if (process.env.VERCEL) {
     throw new UserError(
-      "No storage is connected. Add a Vercel Blob store to this project (Storage → Blob) and redeploy so the draw can be saved.",
+      "No database is configured. Connect a Neon database (DATABASE_URL) to this project and redeploy so the draw can be saved.",
     );
   }
 }
 
 async function readFileStore(): Promise<Store> {
-  // Reads are allowed without storage so pages still render; the write path is
-  // what explains that a Blob store has to be connected.
+  // Reads are allowed without a database so pages still render; the write path
+  // is what explains that a connection string is needed.
   let raw: string;
   try {
     raw = await readFile(STORE_FILE, "utf8");
@@ -206,13 +226,13 @@ function updateFileStore<T>(mutate: (store: Store) => T): Promise<T> {
  * ----------- */
 
 export async function readStore(): Promise<Store> {
-  if (DRIVER === "blob") {
-    const snapshot = await readBlobSnapshot();
-    return snapshot.raw === null ? emptyStore() : parseStore(snapshot.raw);
+  if (DRIVER === "postgres") {
+    const { store } = await readPostgresStore();
+    return store;
   }
   return readFileStore();
 }
 
 export function updateStore<T>(mutate: (store: Store) => T): Promise<T> {
-  return DRIVER === "blob" ? updateBlobStore(mutate) : updateFileStore(mutate);
+  return DRIVER === "postgres" ? updatePostgresStore(mutate) : updateFileStore(mutate);
 }
