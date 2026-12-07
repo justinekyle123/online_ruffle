@@ -50,6 +50,22 @@ Both passwords are constants in `src/lib/password.ts` (`DEFAULT_PASSWORD` for pa
    photo of it (JPEG, PNG, WebP, GIF or AVIF, up to 2 MB). Every list is public at `/wishes`,
    where a search box filters by name; the draw stays private.
 
+## Thanksgiving raffle (organiser only)
+
+`/admin/dashboard` has a **🎟️ Raffle** button that opens `/admin/raffle`, a separate draw for guests
+and visitors who are not in the gift exchange:
+
+1. The organiser pastes every guest name into **Add guest names**, one per line. Duplicates are
+   skipped, so the same list can be pasted again safely.
+2. **Draw a winner** picks one guest at random on the server, flashes the names for a moment, then
+   reveals the winner.
+3. Winners stay on the winners board and are taken out of the draw, so nobody wins twice. Keep
+   tapping **Draw another winner** for 2nd, 3rd place and so on.
+4. Individual names can be removed, or **Start over** clears the whole raffle for a fresh round.
+
+The raffle lives in the same store document (`raffle.entries`), so it is saved to Neon in
+production and to `data/store.json` locally.
+
 ## Data
 
 The whole store is one JSON document, kept in one of two places:

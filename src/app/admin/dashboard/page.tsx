@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AddParticipantForm } from "@/components/add-participant-form";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 import { cardClass, secondaryButtonClass } from "@/components/styles";
@@ -40,11 +41,16 @@ export default async function AdminDashboardPage() {
           </p>
           <h1 className="mt-2 font-serif text-3xl text-white">Gift exchange</h1>
         </div>
-        <form action={signOut}>
-          <button type="submit" className={secondaryButtonClass}>
-            Sign out
-          </button>
-        </form>
+        <div className="flex items-center gap-2">
+          <Link href="/admin/raffle" className={secondaryButtonClass}>
+            🎟️ Raffle
+          </Link>
+          <form action={signOut}>
+            <button type="submit" className={secondaryButtonClass}>
+              Sign out
+            </button>
+          </form>
+        </div>
       </header>
 
       <dl className="mt-8 grid grid-cols-3 gap-3">

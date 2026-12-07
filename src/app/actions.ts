@@ -13,8 +13,14 @@ import {
   usernameKey,
   validateUsername,
 } from "@/lib/exchange";
-import type { DrawResult, FormState } from "@/lib/forms";
+import type { DrawResult, FormState, RaffleDrawResult } from "@/lib/forms";
 import { hashPassword, passwordProblem, verifyPassword } from "@/lib/password";
+import {
+  drawRaffleWinner as pickRaffleWinner,
+  MAX_RAFFLE_ENTRIES,
+  parseRaffleNames,
+  raffleNameKey,
+} from "@/lib/raffle";
 import { createSession, destroySession, getSession } from "@/lib/session";
 import { readStore, updateStore, UserError } from "@/lib/store";
 import {
@@ -256,6 +262,105 @@ export async function resetDraw(): Promise<void> {
   await updateStore((store) => resetAssignments(store));
   revalidatePath("/admin/dashboard");
   revalidatePath("/exchange");
+}
+
+/* ---------------------------- *
+ * Admin raffle (guest winners)  *
+ * ---------------------------- */
+
+export async function addRaffleEntries(
+  previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requireAdmin();
+
+  let added = 0;
+  let skipped = 0;
+  try {
+    const names = parseRaffleNames(String(formData.get("names") ?? ""));
+
+    const counts = await updateStore((store) => {
+      // Counters live inside the mutation: a write conflict retries the whole
+      // mutation against a freshly read store, so nothing may be counted twice.
+      let addedNow = 0;
+      let skippedNow = 0;
+      const existing = new Set(store.raffle.entries.map((entry) => raffleNameKey(entry.name)));
+      for (const name of names) {
+        const key = raffleNameKey(name);
+        if (existing.has(key)) {
+          skippedNow += 1;
+          continue;
+        }
+        if (store.raffle.entries.length >= MAX_RAFFLE_ENTRIES) {
+          throw new UserError(`The guest list can hold at most ${MAX_RAFFLE_ENTRIES} names.`);
+        }
+        existing.add(key);
+        store.raffle.entries.push({
+          id: randomUUID(),
+          name,
+          addedAt: new Date().toISOString(),
+          wonAt: null,
+        });
+        addedNow += 1;
+      }
+      return { added: addedNow, skipped: skippedNow };
+    });
+    added = counts.added;
+    skipped = counts.skipped;
+  } catch (error) {
+    return { okCount: previous.okCount, error: describeError(error) };
+  }
+
+  if (added === 0) {
+    return {
+      okCount: previous.okCount,
+      error: skipped === 1 ? "That name is already on the guest list." : "Those names are already on the guest list.",
+    };
+  }
+
+  revalidatePath("/admin/raffle");
+  return {
+    okCount: previous.okCount + 1,
+    message: `Added ${added} ${added === 1 ? "guest" : "guests"}${
+      skipped > 0 ? `, skipped ${skipped} already on the list` : ""
+    }.`,
+  };
+}
+
+export async function removeRaffleEntry(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  if (!id) return;
+
+  await updateStore((store) => {
+    store.raffle.entries = store.raffle.entries.filter((entry) => entry.id !== id);
+  });
+
+  revalidatePath("/admin/raffle");
+}
+
+export async function clearRaffle(): Promise<void> {
+  await requireAdmin();
+  await updateStore((store) => {
+    store.raffle.entries = [];
+  });
+  revalidatePath("/admin/raffle");
+}
+
+export async function drawRaffleWinner(): Promise<RaffleDrawResult> {
+  await requireAdmin();
+
+  try {
+    const winner = await updateStore((store) => pickRaffleWinner(store));
+    const remaining = await readStore().then(
+      (store) => store.raffle.entries.filter((entry) => entry.wonAt === null).length,
+    );
+    // No revalidate here: the admin page refreshes itself once the reveal has
+    // finished, so a server refresh cannot cut the draw animation short.
+    return { ok: true, name: winner.name, remaining };
+  } catch (error) {
+    return { ok: false, error: describeError(error) };
+  }
 }
 
 export async function drawGift(): Promise<DrawResult> {

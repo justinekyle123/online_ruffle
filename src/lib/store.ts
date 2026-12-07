@@ -16,10 +16,20 @@ export type Participant = {
   wishes: string[];
 };
 
+export type RaffleEntry = {
+  id: string;
+  name: string;
+  addedAt: string;
+  /** When this guest was drawn as a winner. Null until they win. */
+  wonAt: string | null;
+};
+
 export type Store = {
   participants: Participant[];
   /** Set the first time assignments are generated. */
   assignmentsLockedAt: string | null;
+  /** Guest list for the separate admin raffle draw. */
+  raffle: { entries: RaffleEntry[] };
 };
 
 /** An expected problem the user can fix (bad input, wrong order of operations). */
@@ -49,7 +59,7 @@ const DRIVER: "postgres" | "file" =
 const MAX_WRITE_ATTEMPTS = 8;
 
 function emptyStore(): Store {
-  return { participants: [], assignmentsLockedAt: null };
+  return { participants: [], assignmentsLockedAt: null, raffle: { entries: [] } };
 }
 
 function normalizeWishes(value: unknown): string[] {
@@ -77,6 +87,19 @@ function normalizeParticipant(value: unknown): Participant | null {
   };
 }
 
+function normalizeRaffleEntry(value: unknown): RaffleEntry | null {
+  if (!value || typeof value !== "object") return null;
+  const record = value as Record<string, unknown>;
+  if (typeof record.id !== "string" || !record.id) return null;
+  if (typeof record.name !== "string" || !record.name.trim()) return null;
+  return {
+    id: record.id,
+    name: record.name.trim(),
+    addedAt: typeof record.addedAt === "string" ? record.addedAt : new Date(0).toISOString(),
+    wonAt: typeof record.wonAt === "string" ? record.wonAt : null,
+  };
+}
+
 function parseStore(raw: string | unknown): Store {
   let parsed: unknown = raw;
   if (typeof raw === "string") {
@@ -94,10 +117,18 @@ function parseStore(raw: string | unknown): Store {
         .filter((participant): participant is Participant => participant !== null)
     : [];
 
+  const raffleRecord = (record.raffle ?? {}) as Record<string, unknown>;
+  const raffleEntries = Array.isArray(raffleRecord.entries)
+    ? raffleRecord.entries
+        .map(normalizeRaffleEntry)
+        .filter((entry): entry is RaffleEntry => entry !== null)
+    : [];
+
   return {
     participants,
     assignmentsLockedAt:
       typeof record.assignmentsLockedAt === "string" ? record.assignmentsLockedAt : null,
+    raffle: { entries: raffleEntries },
   };
 }
 
