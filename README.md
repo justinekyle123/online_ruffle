@@ -45,7 +45,9 @@ Both passwords are constants in `src/lib/password.ts` (`DEFAULT_PASSWORD` for pa
 4. Everyone else's draw reveals their partner from that same shuffled set. A participant only
    ever sees their own partner.
 5. Adding or removing people is blocked once someone has drawn. Use **Reset the draw** in the
-   organiser console to clear every assignment and start again.
+   organiser console to clear every assignment and start again. If someone forgets their password,
+   **Reset password** next to their name puts them back on the shared starter password so they can
+   sign in and choose a new one — nobody's draw, and the raffle, stay exactly as they are.
 6. From `/exchange` a participant can write a wish list — up to 10 gifts, one per line — and add a
    photo of it (JPEG, PNG, WebP, GIF or AVIF, up to 2 MB). Every list is public at `/wishes`,
    where a search box filters by name; the draw stays private.

@@ -257,6 +257,22 @@ export async function removeParticipant(formData: FormData): Promise<void> {
   revalidatePath("/");
 }
 
+export async function resetParticipantPassword(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  if (!id) return;
+
+  // Clearing the hash puts them back on the shared starter password so they can
+  // sign in and pick a new one. Assignments and the raffle are left untouched.
+  await updateStore((store) => {
+    const participant = store.participants.find((entry) => entry.id === id);
+    if (participant) participant.passwordHash = null;
+  });
+
+  revalidatePath("/admin/dashboard");
+  revalidatePath("/");
+}
+
 export async function resetDraw(): Promise<void> {
   await requireAdmin();
   await updateStore((store) => resetAssignments(store));

@@ -66,6 +66,35 @@ export function hasDrawn(store: Store): boolean {
   return store.participants.some((participant) => participant.drawnAt !== null);
 }
 
+export type DuplicateAssignment = {
+  /** Username of the giftee who was handed to more than one person. */
+  giftee: string;
+  /** How many participants were assigned that same giftee. */
+  count: number;
+};
+
+/**
+ * Finds assignments that break the one-to-one rule, i.e. giftees handed to more
+ * than one person. The draw never produces these, so finding any means the saved
+ * data was edited or written by an older version of the app.
+ */
+export function findDuplicateAssignments(store: Store): DuplicateAssignment[] {
+  const counts = new Map<string, number>();
+  for (const participant of store.participants) {
+    if (!participant.gifteeId) continue;
+    counts.set(participant.gifteeId, (counts.get(participant.gifteeId) ?? 0) + 1);
+  }
+
+  const duplicates: DuplicateAssignment[] = [];
+  for (const [gifteeId, count] of counts) {
+    if (count < 2) continue;
+    const giftee = store.participants.find((participant) => participant.id === gifteeId);
+    duplicates.push({ giftee: giftee?.username ?? "Former participant", count });
+  }
+
+  return duplicates.sort((left, right) => left.giftee.localeCompare(right.giftee));
+}
+
 export function drawnCount(store: Store): number {
   return store.participants.filter((participant) => participant.drawnAt !== null).length;
 }

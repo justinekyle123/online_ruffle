@@ -1,16 +1,26 @@
 import Link from "next/link";
 import { AddParticipantForm } from "@/components/add-participant-form";
 import { ConfirmSubmit } from "@/components/confirm-submit";
+import { CopySignInButton } from "@/components/copy-sign-in";
 import { cardClass, secondaryButtonClass } from "@/components/styles";
-import { removeParticipant, resetDraw, signOut } from "@/app/actions";
+import {
+  removeParticipant,
+  resetDraw,
+  resetParticipantPassword,
+  signOut,
+} from "@/app/actions";
 import { requireAdmin } from "@/lib/auth";
-import { drawnCount } from "@/lib/exchange";
+import { drawnCount, findDuplicateAssignments } from "@/lib/exchange";
+import { DEFAULT_PASSWORD } from "@/lib/password";
 import { readStore } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 const removeButtonClass =
   "rounded-full px-3 py-1.5 text-xs text-white/40 transition hover:bg-rose-500/10 hover:text-rose-200";
+
+const resetPasswordButtonClass =
+  "rounded-full px-3 py-1.5 text-xs text-amber-200/60 transition hover:bg-amber-200/10 hover:text-amber-100";
 
 const resetButtonClass =
   "inline-flex items-center justify-center rounded-full border border-rose-300/20 px-4 py-2 text-sm text-rose-200/80 transition hover:border-rose-300/40 hover:bg-rose-500/10 hover:text-rose-100 disabled:cursor-not-allowed disabled:opacity-50";
@@ -21,6 +31,8 @@ export default async function AdminDashboardPage() {
 
   const participants = store.participants;
   const drawn = drawnCount(store);
+  const duplicates = findDuplicateAssignments(store);
+  const onStarterPassword = participants.filter((participant) => !participant.passwordHash);
   const started = drawn > 0;
   const locked = store.assignmentsLockedAt !== null;
   const progress = participants.length > 0 ? Math.round((drawn / participants.length) * 100) : 0;
@@ -69,6 +81,58 @@ export default async function AdminDashboardPage() {
           </dd>
         </div>
       </dl>
+
+      {duplicates.length > 0 ? (
+        <section
+          role="alert"
+          className="mt-6 rounded-3xl border border-rose-300/25 bg-rose-500/[0.08] p-5 sm:p-6"
+        >
+          <h2 className="text-base font-semibold text-rose-100">
+            ⚠️ The saved draw data is inconsistent
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-rose-100/75">
+            Some gift partners were handed to more than one person. Each name should be on
+            exactly one list. Reset the draw so everyone draws again on a fresh shuffle.
+          </p>
+          <ul className="mt-3 space-y-1 text-sm text-rose-100/90">
+            {duplicates.map((duplicate) => (
+              <li key={duplicate.giftee}>
+                <span className="font-medium">{duplicate.giftee}</span> — assigned to{" "}
+                {duplicate.count} people
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {onStarterPassword.length > 0 ? (
+        <section className="mt-6 rounded-3xl border border-amber-200/15 bg-amber-200/[0.04] p-5 sm:p-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-base font-semibold text-amber-50">
+              🔑 Still using the starter password
+            </h2>
+            <p className="text-xs text-amber-100/50">
+              {onStarterPassword.length} of {participants.length}
+            </p>
+          </div>
+          <p className="mt-2 text-sm leading-relaxed text-amber-100/70">
+            {onStarterPassword.length === 1 ? "This person has" : "These people have"} not
+            chosen a password yet, so the shared starter password still signs them in. If one of
+            them has forgotten a password they already set, use <span className="font-medium text-amber-50">Reset password</span>{" "}
+            on their row instead.
+          </p>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {onStarterPassword.map((participant) => (
+              <li
+                key={participant.id}
+                className="rounded-full bg-amber-200/[0.08] px-3 py-1 text-xs font-medium text-amber-100/90 ring-1 ring-inset ring-amber-200/20"
+              >
+                {participant.username}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <section className={`${cardClass} mt-6 p-5 sm:p-6`}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -142,10 +206,28 @@ export default async function AdminDashboardPage() {
                     {participant.drawnAt ? "Drawn" : "Waiting"}
                   </span>
                   {!participant.passwordHash ? (
-                    <span className="rounded-full bg-amber-200/[0.08] px-2.5 py-1 text-[11px] font-medium text-amber-200/75 ring-1 ring-inset ring-amber-200/20">
-                      Starter password
-                    </span>
-                  ) : null}
+                    <div className="flex items-center gap-1">
+                      <span className="rounded-full bg-amber-200/[0.08] px-2.5 py-1 text-[11px] font-medium text-amber-200/75 ring-1 ring-inset ring-amber-200/20">
+                        Starter password
+                      </span>
+                      <CopySignInButton
+                        username={participant.username}
+                        password={DEFAULT_PASSWORD}
+                        className="rounded-full px-2.5 py-1 text-[11px] text-white/40 transition hover:bg-white/10 hover:text-white"
+                      />
+                    </div>
+                  ) : (
+                    <form action={resetParticipantPassword}>
+                      <input type="hidden" name="id" value={participant.id} />
+                      <ConfirmSubmit
+                        className={resetPasswordButtonClass}
+                        pendingLabel="Resetting…"
+                        message={`Reset ${participant.username}'s password? They will sign in again with the shared starter password and pick a new one. Nobody's draw and the raffle stay exactly as they are.`}
+                      >
+                        Reset password
+                      </ConfirmSubmit>
+                    </form>
+                  )}
                   {!started ? (
                     <form action={removeParticipant}>
                       <input type="hidden" name="id" value={participant.id} />
